@@ -1,0 +1,6 @@
+{
+  "name": "Toán Lớp 1 - Điền Số Ô Trống",
+  "description": "Ứng dụng dạy toán cộng lớp 1 dạng điền số vào ô trống trong phạm vi 10 và 20 với phép cộng 2 số hoặc 3 số.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
