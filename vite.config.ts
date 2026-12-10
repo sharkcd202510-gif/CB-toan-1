@@ -25,6 +25,20 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          const rootPwaFiles = [
+            'manifest.json',
+            'service-worker.js',
+            'icon-192.png',
+            'icon-512.png',
+          ];
+          if (fs.existsSync(distDir)) {
+            for (const fileName of rootPwaFiles) {
+              const srcFile = path.resolve(__dirname, fileName);
+              if (fs.existsSync(srcFile)) {
+                fs.copyFileSync(srcFile, path.resolve(distDir, fileName));
+              }
+            }
+          }
         },
       },
     ],

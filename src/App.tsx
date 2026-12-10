@@ -31,6 +31,7 @@ import { EquationBoard } from './components/EquationBoard';
 import { TouchKeypad } from './components/TouchKeypad';
 import { VisualCounter } from './components/VisualCounter';
 import { SettingsModal } from './components/SettingsModal';
+import { PWAInstallButton } from './components/PWAInstallButton';
 
 const SETTINGS_STORAGE_KEY = 'toan_lop1_settings_v2';
 const STATS_STORAGE_KEY = 'toan_lop1_stats_v1';
@@ -343,7 +344,9 @@ export default function App() {
             Toán Lớp 1
           </span>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <PWAInstallButton />
+
             <button
               type="button"
               onClick={() => {
