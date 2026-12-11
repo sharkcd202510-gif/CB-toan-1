@@ -3,7 +3,10 @@ let audioCtx: AudioContext | null = null;
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (!audioCtx) {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
     if (AudioCtx) {
       audioCtx = new AudioCtx();
     }
@@ -23,10 +26,10 @@ export function playTapSound(enabled: boolean): void {
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = 'sine';
-  osc.frequency.setValueAtTime(520, now);
-  osc.frequency.exponentialRampToValueAtTime(340, now + 0.045);
+  osc.frequency.setValueAtTime(540, now);
+  osc.frequency.exponentialRampToValueAtTime(360, now + 0.045);
 
-  gain.gain.setValueAtTime(0.06, now);
+  gain.gain.setValueAtTime(0.14, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
 
   osc.connect(gain);
@@ -40,22 +43,41 @@ export function playSuccessSound(enabled: boolean): void {
   const ctx = getAudioContext();
   if (!ctx) return;
 
-  const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5
+  const compressor = ctx.createDynamicsCompressor();
+  compressor.connect(ctx.destination);
+
+  // Loud, bright rising chime (C5 - E5 - G5 - C6)
+  const notes = [523.25, 659.25, 783.99, 1046.5];
   notes.forEach((freq, idx) => {
-    const start = ctx.currentTime + idx * 0.075;
+    const start = ctx.currentTime + idx * 0.07;
+    const duration = idx === notes.length - 1 ? 0.36 : 0.22;
+
     const osc = ctx.createOscillator();
+    const oscHarmonic = ctx.createOscillator();
     const gain = ctx.createGain();
+
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(freq, start);
 
+    oscHarmonic.type = 'sine';
+    oscHarmonic.frequency.setValueAtTime(freq * 2, start);
+
+    const harmonicGain = ctx.createGain();
+    harmonicGain.gain.setValueAtTime(0.25, start);
+
     gain.gain.setValueAtTime(0.001, start);
-    gain.gain.linearRampToValueAtTime(0.11, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+    gain.gain.linearRampToValueAtTime(0.65, start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    oscHarmonic.connect(harmonicGain);
+    harmonicGain.connect(gain);
+    gain.connect(compressor);
+
     osc.start(start);
-    osc.stop(start + 0.23);
+    oscHarmonic.start(start);
+    osc.stop(start + duration + 0.02);
+    oscHarmonic.stop(start + duration + 0.02);
   });
 }
 
@@ -64,18 +86,47 @@ export function playTryAgainSound(enabled: boolean): void {
   const ctx = getAudioContext();
   if (!ctx) return;
 
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(280, now);
-  osc.frequency.linearRampToValueAtTime(210, now + 0.16);
+  const compressor = ctx.createDynamicsCompressor();
+  compressor.connect(ctx.destination);
 
-  gain.gain.setValueAtTime(0.08, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+  // Classic loud game-show buzzer sound ("buzz - buzz")
+  const buzzes = [
+    { offset: 0, duration: 0.16, f1: 150, f2: 142 },
+    { offset: 0.2, duration: 0.28, f1: 138, f2: 112 },
+  ];
 
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.18);
+  buzzes.forEach(({ offset, duration, f1, f2 }) => {
+    const start = ctx.currentTime + offset;
+    const oscSaw = ctx.createOscillator();
+    const oscSquare = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    // Detuned sawtooth + square creates an unmistakable crisp buzz texture
+    oscSaw.type = 'sawtooth';
+    oscSaw.frequency.setValueAtTime(f1, start);
+    oscSaw.frequency.linearRampToValueAtTime(f2, start + duration);
+
+    oscSquare.type = 'square';
+    oscSquare.frequency.setValueAtTime(f1 * 0.96, start);
+    oscSquare.frequency.linearRampToValueAtTime(f2 * 0.96, start + duration);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1450, start);
+
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.linearRampToValueAtTime(0.55, start + 0.012);
+    gain.gain.setValueAtTime(0.52, start + duration - 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+
+    oscSaw.connect(filter);
+    oscSquare.connect(filter);
+    filter.connect(gain);
+    gain.connect(compressor);
+
+    oscSaw.start(start);
+    oscSquare.start(start);
+    oscSaw.stop(start + duration + 0.02);
+    oscSquare.stop(start + duration + 0.02);
+  });
 }

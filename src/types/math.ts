@@ -35,6 +35,23 @@ export interface AttemptRecord {
   timestamp: number;
 }
 
+export interface TestQuestionLog {
+  questionNumber: number;
+  equationDisplay: string;
+  correctAnswer: number;
+  isCorrect: boolean;
+}
+
+export interface TestResultRecord {
+  id: string;
+  studentName: string;
+  score: number;
+  totalQuestions: number;
+  summaryLabel: string;
+  timestamp: number;
+  logs?: TestQuestionLog[];
+}
+
 export interface PracticeStats {
   totalSolved: number;
   correctCount: number;

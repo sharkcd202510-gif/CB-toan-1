@@ -8,9 +8,17 @@ interface EquationBoardProps {
   isBlankFocused: boolean;
   status: CheckStatus;
   shakeKey: number;
+  isTestMode?: boolean;
   onFocusBlank: () => void;
   onNewProblem: () => void;
 }
+
+const KNOWN_TILE_PALETTES = [
+  'bg-sky-50 border-sky-200 text-sky-900',
+  'bg-violet-50 border-violet-200 text-violet-900',
+  'bg-teal-50 border-teal-200 text-teal-900',
+  'bg-amber-50 border-amber-200 text-amber-900',
+];
 
 export const EquationBoard: React.FC<EquationBoardProps> = ({
   problem,
@@ -18,6 +26,7 @@ export const EquationBoard: React.FC<EquationBoardProps> = ({
   isBlankFocused,
   status,
   shakeKey,
+  isTestMode = false,
   onFocusBlank,
   onNewProblem,
 }) => {
@@ -28,10 +37,15 @@ export const EquationBoard: React.FC<EquationBoardProps> = ({
     const isBlank = problem.blankIndex === index;
 
     if (!isBlank) {
+      const palette =
+        index === problem.terms.length
+          ? KNOWN_TILE_PALETTES[3]
+          : KNOWN_TILE_PALETTES[index % 3];
+
       return (
         <div
           key={`tile-${index}`}
-          className={`flex items-center justify-center rounded-2xl bg-slate-100 border border-slate-200 font-extrabold text-slate-900 tabular-nums select-none ${
+          className={`flex items-center justify-center rounded-2xl border-2 font-extrabold tabular-nums select-none shadow-xs ${palette} ${
             is3Terms
               ? 'w-13 h-14 text-2xl sm:w-16 sm:h-16 sm:text-3xl'
               : 'w-16 h-16 text-3xl sm:w-20 sm:h-20 sm:text-4xl'
@@ -44,16 +58,16 @@ export const EquationBoard: React.FC<EquationBoardProps> = ({
     }
 
     let tileStyle =
-      'bg-blue-50/80 border-2 border-dashed border-blue-400 text-blue-700 hover:bg-blue-50';
+      'bg-gradient-to-b from-sky-50 to-blue-50 border-2 border-dashed border-blue-400 text-blue-700 hover:border-blue-500';
     if (status === 'correct') {
       tileStyle =
         'bg-emerald-50 border-2 border-emerald-500 text-emerald-700 shadow-sm';
     } else if (status === 'incorrect') {
       tileStyle =
-        'bg-amber-50 border-2 border-amber-500 text-amber-800 shadow-sm';
+        'bg-rose-50 border-2 border-rose-500 text-rose-700 shadow-sm';
     } else if (isBlankFocused) {
       tileStyle =
-        'bg-white border-2 border-blue-600 text-blue-700 ring-4 ring-blue-600/15 shadow-sm';
+        'bg-white border-2 border-blue-600 text-blue-700 ring-4 ring-blue-500/20 shadow-sm';
     }
 
     return (
@@ -72,7 +86,7 @@ export const EquationBoard: React.FC<EquationBoardProps> = ({
         {userInput !== '' ? (
           <span>{userInput}</span>
         ) : (
-          <span className="text-blue-400/90 font-bold">?</span>
+          <span className="text-blue-400 font-bold">?</span>
         )}
       </button>
     );
@@ -88,97 +102,107 @@ export const EquationBoard: React.FC<EquationBoardProps> = ({
   const fullEquation = `${problem.terms.join(` ${opSymbol} `)} = ${problem.result}`;
 
   return (
-    <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5">
-      {/* Prompt & Quick Skip Row */}
-      <div className="flex items-center justify-between gap-3 mb-3 sm:mb-4">
-        <p className="text-xs sm:text-sm font-semibold text-slate-600">
-          {status === 'idle' &&
-            (isBlankFocused
-              ? 'Đang chọn ô trống — hãy bấm số bên dưới'
-              : 'Chạm vào ô trống (?) rồi điền số')}
-          {status === 'correct' && 'Hoan hô! Bé đã tìm đúng số'}
-          {status === 'incorrect' && 'Chưa đúng rồi, bé thử tính lại nhé'}
-        </p>
-
-        <button
-          type="button"
-          onClick={onNewProblem}
-          className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors active:scale-[0.98]"
-          title="Đổi phép tính ngẫu nhiên khác"
-        >
-          <RotateCw className="w-3.5 h-3.5" />
-          <span>Đổi bài</span>
-        </button>
-      </div>
-
-      {/* Main Equation Display */}
-      <div className="flex items-center justify-center py-2 sm:py-4">
-        <div
-          className={`flex items-center justify-center flex-nowrap ${
-            is3Terms ? 'gap-1.5 sm:gap-2.5' : 'gap-2.5 sm:gap-4'
-          }`}
-        >
-          {problem.terms.map((term, idx) => (
-            <React.Fragment key={`term-group-${idx}`}>
-              {renderNumberTile(term, idx)}
-              {idx < problem.terms.length - 1 && (
-                <span
-                  className={`font-extrabold text-slate-400 select-none ${
-                    is3Terms ? 'text-xl sm:text-3xl' : 'text-2xl sm:text-4xl'
-                  }`}
-                  aria-hidden="true"
-                >
-                  {opSymbol}
-                </span>
-              )}
-            </React.Fragment>
-          ))}
-
-          <span
-            className={`font-extrabold text-slate-400 select-none ${
-              is3Terms ? 'text-xl sm:text-3xl' : 'text-2xl sm:text-4xl'
-            }`}
-            aria-hidden="true"
-          >
-            =
-          </span>
-
-          {renderNumberTile(problem.result, problem.terms.length)}
-        </div>
-      </div>
-
-      {/* Semantic Feedback Banner */}
-      <div className="mt-3 sm:mt-4 min-h-[44px] flex items-center justify-center">
-        {status === 'correct' && (
-          <div
-            role="status"
-            className="animate-pop-in inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold"
-          >
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>
-              {praise} ({fullEquation})
-            </span>
-          </div>
-        )}
-
-        {status === 'incorrect' && (
-          <div
-            role="alert"
-            className="animate-pop-in inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm font-bold"
-          >
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>
-              Số {userInput} chưa khớp. Thử lại số khác nhé!
-            </span>
-          </div>
-        )}
-
-        {status === 'idle' && (
-          <p className="text-xs text-slate-400 font-medium text-center">
-            {problem.operation === 'add' ? 'Phép cộng' : 'Phép trừ'}{' '}
-            {problem.termCount} số · Phạm vi {problem.range}
+    <div className="bg-white border-2 border-sky-100 rounded-3xl overflow-hidden shadow-sm">
+      <div className="h-1.5 w-full bg-gradient-to-r from-sky-400 via-violet-400 to-amber-400" />
+      <div className="p-4 sm:p-5">
+        {/* Prompt & Quick Skip Row */}
+        <div className="flex items-center justify-between gap-3 mb-3 sm:mb-4">
+          <p className="text-xs sm:text-sm font-semibold text-slate-600">
+            {status === 'idle' &&
+              (isBlankFocused
+                ? 'Đang chọn ô trống — hãy bấm số bên dưới'
+                : 'Chạm vào ô trống (?) rồi điền số')}
+            {status === 'correct' && 'Hoan hô! Bé đã tìm đúng số'}
+            {status === 'incorrect' &&
+              (isTestMode
+                ? 'Tiếc quá! Chưa chính xác ở câu này'
+                : 'Chưa đúng rồi, bé thử tính lại nhé')}
           </p>
-        )}
+
+          {!isTestMode && (
+            <button
+              type="button"
+              onClick={onNewProblem}
+              className="min-h-[40px] px-3 py-1.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors active:scale-[0.98]"
+              title="Đổi phép tính ngẫu nhiên khác"
+            >
+              <RotateCw className="w-3.5 h-3.5" />
+              <span>Đổi bài</span>
+            </button>
+          )}
+        </div>
+
+        {/* Main Equation Display */}
+        <div className="flex items-center justify-center py-2 sm:py-4">
+          <div
+            className={`flex items-center justify-center flex-nowrap ${
+              is3Terms ? 'gap-1.5 sm:gap-2.5' : 'gap-2.5 sm:gap-4'
+            }`}
+          >
+            {problem.terms.map((term, idx) => (
+              <React.Fragment key={`term-group-${idx}`}>
+                {renderNumberTile(term, idx)}
+                {idx < problem.terms.length - 1 && (
+                  <span
+                    className={`font-extrabold text-indigo-400 select-none ${
+                      is3Terms ? 'text-xl sm:text-3xl' : 'text-2xl sm:text-4xl'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {opSymbol}
+                  </span>
+                )}
+              </React.Fragment>
+            ))}
+
+            <span
+              className={`font-extrabold text-indigo-400 select-none ${
+                is3Terms ? 'text-xl sm:text-3xl' : 'text-2xl sm:text-4xl'
+              }`}
+              aria-hidden="true"
+            >
+              =
+            </span>
+
+            {renderNumberTile(problem.result, problem.terms.length)}
+          </div>
+        </div>
+
+        {/* Semantic Feedback Banner */}
+        <div className="mt-3 sm:mt-4 min-h-[44px] flex items-center justify-center">
+          {status === 'correct' && (
+            <div
+              role="status"
+              className="animate-pop-in inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold"
+            >
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>
+                {isTestMode ? `Chính xác! +1 điểm (${fullEquation})` : `${praise} (${fullEquation})`}
+              </span>
+            </div>
+          )}
+
+          {status === 'incorrect' && (
+            <div
+              role="alert"
+              className="animate-pop-in inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm font-bold"
+            >
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>
+                {isTestMode
+                  ? `Chưa đúng rồi! Đáp án đúng là ${problem.answer}`
+                  : `Số ${userInput} chưa khớp. Thử lại số khác nhé!`}
+              </span>
+            </div>
+          )}
+
+          {status === 'idle' && (
+            <p className="text-xs text-slate-400 font-medium text-center">
+              {problem.operation === 'add' ? 'Phép cộng' : 'Phép trừ'}{' '}
+              {problem.termCount} số · Phạm vi {problem.range}
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );

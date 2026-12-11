@@ -128,7 +128,7 @@ export const VisualCounter: React.FC<VisualCounterProps> = ({
   const hasMissingSlots = slots.some((s) => s.kind === 'missing');
 
   return (
-    <div className="bg-white border border-slate-200 rounded-3xl p-3.5 sm:p-4">
+    <div className="bg-white border-2 border-sky-100 rounded-3xl p-3.5 sm:p-4 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-sm font-bold text-slate-900">
