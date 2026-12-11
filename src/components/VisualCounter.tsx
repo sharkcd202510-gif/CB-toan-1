@@ -30,6 +30,109 @@ export const VisualCounter: React.FC<VisualCounterProps> = ({
     setCountedIndices([]);
   }, [problem.id]);
 
+  const frameCapacity = problem.range === 10 ? 10 : 20;
+  const rows = frameCapacity === 10 ? [0] : [0, 1];
+
+  const renderCompareHelper = () => {
+    if (problem.kind !== 'compare') return null;
+
+    const renderBar = (
+      label: string,
+      value: number,
+      fillClass: string,
+      labelColor: string
+    ) => (
+      <div className="space-y-1">
+        <div className="flex items-center justify-between text-xs font-bold">
+          <span className={labelColor}>{label}</span>
+          <span className="text-slate-600 tabular-nums">{value} ô</span>
+        </div>
+        <div className="space-y-1">
+          {rows.map((rowIdx) => {
+            const rowStart = rowIdx * 10;
+            return (
+              <div
+                key={`${label}-row-${rowIdx}`}
+                className="grid grid-cols-10 gap-1 bg-slate-50 p-1.5 rounded-2xl border border-slate-200/80"
+              >
+                {Array.from({ length: 10 }).map((_, colIdx) => {
+                  const globalIdx = rowStart + colIdx;
+                  const isFilled = globalIdx < value;
+                  return (
+                    <div
+                      key={`${label}-${globalIdx}`}
+                      className={`aspect-square rounded-lg border flex items-center justify-center text-[11px] font-bold tabular-nums select-none ${
+                        isFilled
+                          ? fillClass
+                          : 'border-slate-200/70 bg-white/60 text-transparent'
+                      }`}
+                    >
+                      {isFilled ? globalIdx + 1 : ''}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+
+    return (
+      <div className="mt-3 pt-3 border-t border-slate-100 space-y-3 animate-pop-in">
+        {renderBar(
+          'Vế trái',
+          problem.left.value,
+          'bg-sky-500 border-sky-600 text-white',
+          'text-sky-700'
+        )}
+        {renderBar(
+          'Vế phải',
+          problem.right.value,
+          'bg-violet-500 border-violet-600 text-white',
+          'text-violet-700'
+        )}
+      </div>
+    );
+  };
+
+  if (problem.kind === 'compare') {
+    return (
+      <div className="bg-white border-2 border-sky-100 rounded-3xl p-3.5 sm:p-4 shadow-sm">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold text-slate-900">
+              Bảng đếm so sánh 2 vế
+            </h2>
+            <p className="text-xs text-slate-500 truncate">
+              Xem vế nào có nhiều ô màu hơn để chọn dấu &lt;, =, &gt;
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onToggle}
+            className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+          >
+            {isOpen ? (
+              <>
+                <EyeOff className="w-3.5 h-3.5" />
+                <span>Ẩn</span>
+              </>
+            ) : (
+              <>
+                <Eye className="w-3.5 h-3.5" />
+                <span>Gợi ý</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {isOpen && renderCompareHelper()}
+      </div>
+    );
+  }
+
   const isBlankResult = problem.blankIndex === problem.terms.length;
   const slots: SlotItem[] = [];
 
@@ -44,13 +147,11 @@ export const VisualCounter: React.FC<VisualCounterProps> = ({
       }
     });
   } else {
-    // Subtraction: a - b = d  OR  a - b - c = d
     const isBlankMinuend = problem.blankIndex === 0;
     const isBlankSubtrahend =
       problem.blankIndex > 0 && problem.blankIndex < problem.terms.length;
 
     if (isBlankMinuend) {
-      // ? - b (- c) = d -> show remaining `d` in blue + subtracted `b, c` in crossed rose
       for (let i = 0; i < problem.result; i++) {
         slots.push({
           kind: 'known',
@@ -66,7 +167,6 @@ export const VisualCounter: React.FC<VisualCounterProps> = ({
         }
       }
     } else if (isBlankSubtrahend) {
-      // a - ? (- c) = d -> show remaining `d` in blue, known subtracted in crossed rose, unknown subtracted as dashed amber
       for (let i = 0; i < problem.result; i++) {
         slots.push({
           kind: 'known',
@@ -83,7 +183,6 @@ export const VisualCounter: React.FC<VisualCounterProps> = ({
         }
       }
     } else {
-      // a - b (- c) = ? -> show `d` remaining in blue, and `b, c` crossed out
       for (let i = 0; i < problem.result; i++) {
         slots.push({
           kind: 'known',
@@ -100,9 +199,6 @@ export const VisualCounter: React.FC<VisualCounterProps> = ({
       }
     }
   }
-
-  const frameCapacity = problem.range === 10 ? 10 : 20;
-  const rows = frameCapacity === 10 ? [0] : [0, 1];
 
   const toggleCountSlot = (slotIdx: number) => {
     setCountedIndices((prev) =>

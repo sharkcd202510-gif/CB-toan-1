@@ -6,14 +6,29 @@ export type OperationType = 'add' | 'sub';
 
 export type OperationMode = 'add' | 'sub' | 'mixed';
 
+export type ExerciseMode = 'compute' | 'compare';
+
+export type CompareSideTermCount = 1 | 2 | 3;
+
+export type CompareOpMode = 'add' | 'sub' | 'mixed' | 'random';
+
+export type CompareSymbol = '<' | '=' | '>';
+
 export interface AppSettings {
+  exerciseMode: ExerciseMode;
   range: RangeLimit;
+  // Dạng 1: Tính toán
   operationMode: OperationMode;
   termCount: TermCount;
   allowedBlankIndices: number[]; // indices 0..termCount (where termCount === result box d)
+  // Dạng 2: So sánh
+  compareLeftCount: CompareSideTermCount;
+  compareRightCount: CompareSideTermCount;
+  compareOpMode: CompareOpMode;
 }
 
-export interface MathProblem {
+export interface ComputeProblem {
+  kind: 'compute';
   id: string;
   operation: OperationType;
   terms: number[]; // length 2 (a, b) or 3 (a, b, c)
@@ -24,13 +39,30 @@ export interface MathProblem {
   termCount: TermCount;
 }
 
+export interface CompareSide {
+  terms: number[]; // length 1, 2, or 3
+  operators: OperationType[]; // length terms.length - 1
+  value: number;
+}
+
+export interface CompareProblem {
+  kind: 'compare';
+  id: string;
+  left: CompareSide;
+  right: CompareSide;
+  answer: CompareSymbol;
+  range: RangeLimit;
+}
+
+export type MathProblem = ComputeProblem | CompareProblem;
+
 export type CheckStatus = 'idle' | 'correct' | 'incorrect';
 
 export interface AttemptRecord {
   id: string;
   equationDisplay: string;
-  userAnswer: number;
-  correctAnswer: number;
+  userAnswer: string;
+  correctAnswer: string;
   isCorrect: boolean;
   timestamp: number;
 }
@@ -38,7 +70,7 @@ export interface AttemptRecord {
 export interface TestQuestionLog {
   questionNumber: number;
   equationDisplay: string;
-  correctAnswer: number;
+  correctAnswer: string;
   isCorrect: boolean;
 }
 

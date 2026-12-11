@@ -17,6 +17,9 @@ import {
   AppSettings,
   AttemptRecord,
   CheckStatus,
+  CompareOpMode,
+  CompareSideTermCount,
+  CompareSymbol,
   MathProblem,
   PracticeStats,
   TestQuestionLog,
@@ -24,7 +27,7 @@ import {
 } from './types/math';
 import {
   formatEquationWithAnswer,
-  generateProblem,
+  generateProblemFromSettings,
   getProblemSignature,
   sanitizeBlankIndices,
 } from './utils/problemGenerator';
@@ -41,7 +44,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { TestResultModal } from './components/TestResultModal';
 import { useBackgroundMusic } from './hooks/useBackgroundMusic';
 
-const SETTINGS_STORAGE_KEY = 'toan_lop1_settings_v2';
+const SETTINGS_STORAGE_KEY = 'toan_lop1_settings_v3';
 const STATS_STORAGE_KEY = 'toan_lop1_stats_v1';
 const HISTORY_STORAGE_KEY = 'toan_lop1_history_v1';
 const TEST_HISTORY_STORAGE_KEY = 'toan_lop1_test_history_v1';
@@ -58,10 +61,14 @@ interface ActiveTestSession {
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
+  exerciseMode: 'compute',
   range: 10,
   operationMode: 'add',
   termCount: 3,
   allowedBlankIndices: [0, 1, 2],
+  compareLeftCount: 2,
+  compareRightCount: 1,
+  compareOpMode: 'add',
 };
 
 const DEFAULT_STATS: PracticeStats = {
@@ -72,11 +79,25 @@ const DEFAULT_STATS: PracticeStats = {
   stars: 0,
 };
 
+function sanitizeSideCount(val: unknown, fallback: CompareSideTermCount): CompareSideTermCount {
+  return val === 1 || val === 2 || val === 3 ? val : fallback;
+}
+
+function sanitizeCompareOp(val: unknown): CompareOpMode {
+  return val === 'add' || val === 'sub' || val === 'mixed' || val === 'random'
+    ? val
+    : 'add';
+}
+
 function loadSavedSettings(): AppSettings {
   try {
-    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    const raw =
+      localStorage.getItem(SETTINGS_STORAGE_KEY) ??
+      localStorage.getItem('toan_lop1_settings_v2');
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    const exerciseMode =
+      parsed.exerciseMode === 'compare' ? 'compare' : 'compute';
     const range = parsed.range === 20 ? 20 : 10;
     const operationMode =
       parsed.operationMode === 'sub' || parsed.operationMode === 'mixed'
@@ -89,7 +110,16 @@ function loadSavedSettings(): AppSettings {
       ? [0, 1]
       : [0, 1, 2];
 
-    return { range, operationMode, termCount, allowedBlankIndices };
+    return {
+      exerciseMode,
+      range,
+      operationMode,
+      termCount,
+      allowedBlankIndices,
+      compareLeftCount: sanitizeSideCount(parsed.compareLeftCount, 2),
+      compareRightCount: sanitizeSideCount(parsed.compareRightCount, 1),
+      compareOpMode: sanitizeCompareOp(parsed.compareOpMode),
+    };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -117,7 +147,12 @@ function loadSavedHistory(): AttemptRecord[] {
     const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.slice(0, 8) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.slice(0, 8).map((item) => ({
+      ...item,
+      userAnswer: String(item.userAnswer ?? ''),
+      correctAnswer: String(item.correctAnswer ?? ''),
+    }));
   } catch {
     return [];
   }
@@ -143,6 +178,18 @@ function loadSavedStudentName(): string {
 }
 
 function getSettingsSummaryLabel(s: AppSettings): string {
+  if (s.exerciseMode === 'compare') {
+    const op =
+      s.compareOpMode === 'add'
+        ? 'Cộng'
+        : s.compareOpMode === 'sub'
+        ? 'Trừ'
+        : s.compareOpMode === 'mixed'
+        ? 'Kết hợp'
+        : 'Ngẫu nhiên';
+    return `So sánh · ${s.compareLeftCount} và ${s.compareRightCount} số · ${op} · Phạm vi ${s.range}`;
+  }
+
   const op =
     s.operationMode === 'add'
       ? 'Phép cộng'
@@ -171,15 +218,9 @@ export default function App() {
   const [completedTestResult, setCompletedTestResult] =
     useState<TestResultRecord | null>(null);
 
-  const [problem, setProblem] = useState<MathProblem>(() => {
-    const initial = loadSavedSettings();
-    return generateProblem(
-      initial.range,
-      initial.operationMode,
-      initial.termCount,
-      initial.allowedBlankIndices
-    );
-  });
+  const [problem, setProblem] = useState<MathProblem>(() =>
+    generateProblemFromSettings(loadSavedSettings())
+  );
   const [userInput, setUserInput] = useState<string>('');
   const [isBlankFocused, setIsBlankFocused] = useState<boolean>(false);
   const [status, setStatus] = useState<CheckStatus>('idle');
@@ -239,13 +280,7 @@ export default function App() {
   const startNewProblem = useCallback(
     (activeSettings: AppSettings = settings) => {
       const prevSig = getProblemSignature(problem);
-      const next = generateProblem(
-        activeSettings.range,
-        activeSettings.operationMode,
-        activeSettings.termCount,
-        activeSettings.allowedBlankIndices,
-        prevSig
-      );
+      const next = generateProblemFromSettings(activeSettings, prevSig);
       setProblem(next);
       setUserInput('');
       setIsBlankFocused(false);
@@ -296,6 +331,7 @@ export default function App() {
 
   const handleDigit = useCallback(
     (digit: string) => {
+      if (problem.kind !== 'compute') return;
       const isLocked =
         status === 'correct' || (!!testSession && status === 'incorrect');
       if (isLocked) return;
@@ -321,7 +357,24 @@ export default function App() {
         return combined;
       });
     },
-    [status, testSession, soundEnabled]
+    [problem.kind, status, testSession, soundEnabled]
+  );
+
+  const handleCompareSymbol = useCallback(
+    (symbol: CompareSymbol) => {
+      if (problem.kind !== 'compare') return;
+      const isLocked =
+        status === 'correct' || (!!testSession && status === 'incorrect');
+      if (isLocked) return;
+
+      playTapSound(soundEnabled);
+      setIsBlankFocused(true);
+      if (status === 'incorrect') {
+        setStatus('idle');
+      }
+      setUserInput(symbol);
+    },
+    [problem.kind, status, testSession, soundEnabled]
   );
 
   const handleBackspace = useCallback(() => {
@@ -353,16 +406,19 @@ export default function App() {
       status === 'correct' || (!!testSession && status === 'incorrect');
     if (userInput.trim() === '' || isLocked) return;
 
-    const numericAnswer = Number(userInput);
-    const isCorrect = numericAnswer === problem.answer;
-    const eqDisplay = formatEquationWithAnswer(problem, userInput);
+    const isCorrect =
+      problem.kind === 'compute'
+        ? Number(userInput) === problem.answer
+        : userInput === problem.answer;
 
-    // Record individual attempt in history
+    const eqDisplay = formatEquationWithAnswer(problem, userInput);
+    const correctAnswerStr = String(problem.answer);
+
     const record: AttemptRecord = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       equationDisplay: eqDisplay,
-      userAnswer: numericAnswer,
-      correctAnswer: problem.answer,
+      userAnswer: userInput,
+      correctAnswer: correctAnswerStr,
       isCorrect,
       timestamp: Date.now(),
     };
@@ -372,7 +428,7 @@ export default function App() {
       const logItem: TestQuestionLog = {
         questionNumber: testSession.currentQuestion,
         equationDisplay: eqDisplay,
-        correctAnswer: problem.answer,
+        correctAnswer: correctAnswerStr,
         isCorrect,
       };
       setTestSession((prev) =>
@@ -458,13 +514,37 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (isSettingsOpen || completedTestResult) return;
-      if (e.key >= '0' && e.key <= '9') {
-        e.preventDefault();
-        handleDigit(e.key);
-      } else if (e.key === 'Backspace') {
-        e.preventDefault();
-        handleBackspace();
-      } else if (e.key === 'Delete' || e.key === 'Escape') {
+
+      if (problem.kind === 'compare') {
+        if (e.key === '<' || e.key === ',') {
+          e.preventDefault();
+          handleCompareSymbol('<');
+          return;
+        }
+        if (e.key === '=' || e.key === ' ') {
+          e.preventDefault();
+          handleCompareSymbol('=');
+          return;
+        }
+        if (e.key === '>' || e.key === '.') {
+          e.preventDefault();
+          handleCompareSymbol('>');
+          return;
+        }
+      } else {
+        if (e.key >= '0' && e.key <= '9') {
+          e.preventDefault();
+          handleDigit(e.key);
+          return;
+        }
+        if (e.key === 'Backspace') {
+          e.preventDefault();
+          handleBackspace();
+          return;
+        }
+      }
+
+      if (e.key === 'Delete' || e.key === 'Escape') {
         e.preventDefault();
         handleClear();
       } else if (e.key === 'Enter') {
@@ -484,7 +564,9 @@ export default function App() {
   }, [
     isSettingsOpen,
     completedTestResult,
+    problem.kind,
     handleDigit,
+    handleCompareSymbol,
     handleBackspace,
     handleClear,
     handleCheck,
@@ -568,7 +650,6 @@ export default function App() {
       <main className="flex-1 w-full max-w-lg mx-auto px-3.5 sm:px-4 py-3 sm:py-4 flex flex-col gap-3">
         {/* Top section: Quiet Mode + Stats + Test Progress + Equation */}
         <div className="space-y-3">
-          {/* Active Test Banner OR Practice Summary */}
           {testSession ? (
             <div className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white rounded-2xl p-3 shadow-sm">
               <div className="flex items-center justify-between gap-2 mb-2">
@@ -590,7 +671,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* 10-step progress bar */}
               <div className="grid grid-cols-10 gap-1">
                 {Array.from({ length: TOTAL_TEST_QUESTIONS }).map((_, idx) => {
                   const qNum = idx + 1;
@@ -666,8 +746,9 @@ export default function App() {
           />
         </div>
 
-        {/* Numeric Keypad + Check Button */}
+        {/* Numeric / Compare Keypad + Check Button */}
         <TouchKeypad
+          mode={problem.kind}
           userInput={userInput}
           status={status}
           isTestMode={!!testSession}
@@ -675,6 +756,7 @@ export default function App() {
             !!testSession && testSession.currentQuestion >= TOTAL_TEST_QUESTIONS
           }
           onDigit={handleDigit}
+          onCompareSymbol={handleCompareSymbol}
           onBackspace={handleBackspace}
           onClear={handleClear}
           onCheck={handleCheck}
@@ -741,7 +823,6 @@ export default function App() {
 
               {isHistoryOpen && (
                 <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-3 animate-pop-in">
-                  {/* Saved 10-question test results */}
                   {testHistory.length > 0 && (
                     <div className="space-y-2">
                       <div className="text-xs font-bold text-violet-700">
@@ -771,7 +852,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Individual solved equations */}
                   {history.length > 0 && (
                     <div>
                       {testHistory.length > 0 && (
