@@ -156,32 +156,47 @@ export const EquationBoard: React.FC<EquationBoardProps> = ({
     };
   };
 
-  const renderCompareSideBox = (
+  const renderCompareSideTiles = (
     side: CompareSide,
     variant: 'left' | 'right',
-    isCompact: boolean
+    totalNumbers: number
   ) => {
-    const colorClass =
+    const tilePalette =
       variant === 'left'
         ? 'bg-sky-50 border-sky-200 text-sky-950'
         : 'bg-violet-50 border-violet-200 text-violet-950';
     const opColorClass =
       variant === 'left' ? 'text-sky-500' : 'text-violet-500';
 
+    const tileSize =
+      totalNumbers >= 5
+        ? 'w-11 h-12 text-xl sm:w-13 sm:h-14 sm:text-2xl'
+        : totalNumbers === 4
+        ? 'w-11 h-13 text-xl sm:w-14 sm:h-15 sm:text-2xl'
+        : 'w-13 h-14 text-2xl sm:w-16 sm:h-16 sm:text-3xl';
+
+    const opSize =
+      totalNumbers >= 4 ? 'text-lg sm:text-2xl' : 'text-xl sm:text-3xl';
+
     return (
       <div
-        className={`inline-flex items-center justify-center rounded-2xl border-2 shadow-xs font-extrabold tabular-nums select-none ${colorClass} ${
-          isCompact
-            ? 'px-3 py-2.5 text-xl sm:px-4 sm:py-3 sm:text-2xl gap-1.5'
-            : 'px-4 py-3 text-2xl sm:px-5 sm:py-3.5 sm:text-3xl gap-2'
+        className={`inline-flex items-center flex-nowrap ${
+          totalNumbers >= 4 ? 'gap-1 sm:gap-1.5' : 'gap-1.5 sm:gap-2'
         }`}
-        style={{ fontFamily: 'var(--font-display)' }}
       >
         {side.terms.map((val, idx) => (
           <React.Fragment key={`${variant}-${idx}`}>
-            <span>{val}</span>
+            <div
+              className={`flex items-center justify-center rounded-2xl border-2 shadow-xs font-extrabold tabular-nums select-none ${tilePalette} ${tileSize}`}
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              {val}
+            </div>
             {idx < side.operators.length && (
-              <span className={opColorClass} aria-hidden="true">
+              <span
+                className={`font-extrabold select-none ${opColorClass} ${opSize}`}
+                aria-hidden="true"
+              >
                 {side.operators[idx] === 'add' ? '+' : '-'}
               </span>
             )}
@@ -196,7 +211,6 @@ export const EquationBoard: React.FC<EquationBoardProps> = ({
 
     const totalNumbers =
       problem.left.terms.length + problem.right.terms.length;
-    const isCompact = totalNumbers >= 5;
     const praise =
       successMessages[
         (problem.left.value + problem.right.value) % successMessages.length
@@ -205,21 +219,28 @@ export const EquationBoard: React.FC<EquationBoardProps> = ({
       problem.answer
     } ${formatCompareSide(problem.right)}`;
 
+    const blankSize =
+      totalNumbers >= 5
+        ? 'w-12 h-12 text-2xl sm:w-14 sm:h-14 sm:text-3xl'
+        : totalNumbers === 4
+        ? 'w-12 h-13 text-2xl sm:w-15 sm:h-15 sm:text-3xl'
+        : 'w-14 h-14 text-2xl sm:w-16 sm:h-16 sm:text-3xl';
+
     return {
       stage: (
-        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5">
-          {renderCompareSideBox(problem.left, 'left', isCompact)}
+        <div
+          className={`flex flex-wrap items-center justify-center ${
+            totalNumbers >= 4 ? 'gap-1.5 sm:gap-2.5' : 'gap-2 sm:gap-3'
+          }`}
+        >
+          {renderCompareSideTiles(problem.left, 'left', totalNumbers)}
 
           <button
             key={`cmp-blank-${shakeKey}`}
             type="button"
             onClick={onFocusBlank}
             aria-label="Ô trống điền dấu so sánh nhỏ hơn, bằng, hoặc lớn hơn"
-            className={`relative flex items-center justify-center rounded-2xl font-extrabold transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
-              isCompact
-                ? 'w-13 h-13 text-2xl sm:w-15 sm:h-15 sm:text-3xl'
-                : 'w-15 h-15 text-3xl sm:w-17 sm:h-17 sm:text-4xl'
-            } ${getBlankTileClass()} ${
+            className={`relative flex items-center justify-center rounded-2xl font-extrabold transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${blankSize} ${getBlankTileClass()} ${
               status === 'incorrect' ? 'animate-gentle-shake' : ''
             }`}
             style={{ fontFamily: 'var(--font-display)' }}
@@ -231,7 +252,7 @@ export const EquationBoard: React.FC<EquationBoardProps> = ({
             )}
           </button>
 
-          {renderCompareSideBox(problem.right, 'right', isCompact)}
+          {renderCompareSideTiles(problem.right, 'right', totalNumbers)}
         </div>
       ),
       successText: isTestMode
