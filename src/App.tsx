@@ -42,7 +42,6 @@ import { VisualCounter } from './components/VisualCounter';
 import { SettingsModal } from './components/SettingsModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { TestResultModal } from './components/TestResultModal';
-import { OfflineIndicator } from './components/OfflineIndicator';
 import { useBackgroundMusic } from './hooks/useBackgroundMusic';
 
 const SETTINGS_STORAGE_KEY = 'toan_lop1_settings_v3';
@@ -922,8 +921,6 @@ export default function App() {
           setCompletedTestResult(null);
         }}
       />
-
-      <OfflineIndicator />
     </div>
   );
 }
